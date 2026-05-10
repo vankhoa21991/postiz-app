@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { createReadStream, statSync } from 'fs';
+import { NextRequest } from 'next/server';
+import { createReadStream, statSync, existsSync } from 'fs';
 // @ts-ignore
 import mime from 'mime';
 async function* nodeStreamToIterator(stream: any) {
@@ -30,20 +30,25 @@ export const GET = async (
   const { path } = await context.params;
   const filePath =
     process.env.UPLOAD_DIRECTORY + '/' + (path ?? []).join('/');
-  const response = createReadStream(filePath);
-  const fileStats = statSync(filePath);
-  const contentType = mime.getType(filePath) || 'application/octet-stream';
-  const iterator = nodeStreamToIterator(response);
-  const webStream = iteratorToStream(iterator);
-  return new Response(webStream, {
-    headers: {
-      'Content-Type': contentType,
-      // Set the appropriate content-type header
-      'Content-Length': fileStats.size.toString(),
-      // Set the content-length header
-      'Last-Modified': fileStats.mtime.toUTCString(),
-      // Set the last-modified header
-      'Cache-Control': 'public, max-age=31536000, immutable', // Example cache-control header
-    },
-  });
+
+  if (!existsSync(filePath)) {
+    return new Response('Not found', { status: 404 });
+  }
+
+  try {
+    const fileStats = statSync(filePath);
+    const contentType = mime.getType(filePath) || 'application/octet-stream';
+    const iterator = nodeStreamToIterator(createReadStream(filePath));
+    const webStream = iteratorToStream(iterator);
+    return new Response(webStream, {
+      headers: {
+        'Content-Type': contentType,
+        'Content-Length': fileStats.size.toString(),
+        'Last-Modified': fileStats.mtime.toUTCString(),
+        'Cache-Control': 'public, max-age=31536000, immutable',
+      },
+    });
+  } catch {
+    return new Response('Not found', { status: 404 });
+  }
 };

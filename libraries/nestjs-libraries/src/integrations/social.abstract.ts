@@ -164,6 +164,7 @@ export abstract class SocialAbstract {
       );
     }
 
+    console.error('[social] BadBody error:', identifier, json);
     throw new BadBody(
       identifier,
       json,
